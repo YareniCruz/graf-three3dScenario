@@ -5,6 +5,7 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
 		<link type="text/css" rel="stylesheet" href="main.css">
+		<link rel="icon" href="data:,">
 	</head>
 
 	<body>
@@ -32,14 +33,18 @@
 			import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 			import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
 
+			import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+			import { AudioLoader, AudioListener, Audio } from 'three';
+
 			const manager = new THREE.LoadingManager();
 			const textureLoader = new THREE.TextureLoader();  //SE AGREGO ESTO PARA PONER IMGS COMO TEXTURA
 
 			let camera, scene, renderer, stats, object, loader, guiMorphsFolder;
 			let mixer;
 
-			const timer = new THREE.Timer();
-			timer.connect( document );
+			/*const timer = new THREE.Timer();
+			timer.connect( document );*/
+			const clock = new THREE.Clock();
 
 			const params = {
 				asset: 'Punching'
@@ -80,10 +85,44 @@
 				// scene.add( new THREE.CameraHelper( dirLight.shadow.camera ) );
 
 				// ground
+				/*
 				const mesh = new THREE.Mesh( new THREE.PlaneGeometry( 2000, 2000 ), new THREE.MeshPhongMaterial( { color: 0x999999, depthWrite: false } ) );
 				mesh.rotation.x = - Math.PI / 2;
 				mesh.receiveShadow = true;
+				scene.add( mesh );*/
+				
+				const texture = textureLoader.load(
+					
+				'models/texturas/marmol.jpg', //aqui se cambia la imagen
+				() => console.log('TEXTURA PISO OK'),
+				undefined,
+				() => console.error('ERROR TEXTURA PISO')
+				);
+
+				texture.wrapS = THREE.RepeatWrapping;
+				texture.wrapT = THREE.RepeatWrapping;
+				texture.repeat.set( 20, 20 ); //más/menos repetición
+				
+
+				const material = new THREE.MeshStandardMaterial({
+					map: texture,
+					roughness: 0.8,
+					metalness: 0.2,
+					transparent: true,   
+					opacity: 0.1         // 0 = invisible, 1 = sólido
+					});
+
+				const mesh = new THREE.Mesh(
+				new THREE.PlaneGeometry( 2000, 2000 ),
+				material
+				);
+
+				mesh.rotation.x = - Math.PI / 2;
+				mesh.position.y = -1000;
+				
+				mesh.receiveShadow = true;
 				scene.add( mesh );
+//----
 
 				const grid = new THREE.GridHelper( 2000, 20, 0x000000, 0x000000 );
 				grid.material.opacity = 0.2;
@@ -100,6 +139,22 @@
 				renderer.shadowMap.enabled = true;
 				renderer.outputColorSpace = THREE.SRGBColorSpace;
 				container.appendChild( renderer.domElement );
+//--
+				renderer.domElement.addEventListener('click', () => {
+
+				const context = THREE.AudioContext.getContext();
+
+				if (context.state === 'suspended') {
+					context.resume();
+				}
+
+				if (sound && sound.buffer && !sound.isPlaying) {
+					sound.play();
+					console.log("Audio reproduciéndose");
+				}
+
+			});
+			//-
 
 				const controls = new OrbitControls( camera, renderer.domElement );
 				controls.target.set( 0, 100, 0 );
@@ -120,8 +175,36 @@
 
 				guiMorphsFolder = gui.addFolder( 'Morphs' ).hide();
 
-			}
+				// --------------------------------------------------------------
+				const rgbeLoader = new RGBELoader();
+				rgbeLoader.load('models/rgbe/basement_boxing_ring_4k.hdr', function (texture) {
+					texture.mapping = THREE.EquirectangularReflectionMapping;
+					scene.background = texture;
+					scene.environment = texture;
+				});
 
+				const listener = new AudioListener();
+				camera.add(listener);
+
+				const sound = new Audio(listener);
+				const audioLoader = new AudioLoader();
+				audioLoader.load('models/rgbe/Finish Line.mp3', function (buffer) {
+					console.log("Audio cargado exitosamente");
+					sound.setBuffer(buffer);
+					sound.setLoop(true);
+					sound.setVolume(0.5);
+					sound.play();
+				});
+				window.addEventListener('click', () => {
+					if (sound && !sound.isPlaying) {
+						sound.play();
+					}
+				});
+				
+				// --------------------------------------------------------------
+
+				
+			}
 			function loadAsset( asset ) {
 
 				loader.load( 'models/fbx/' + asset + '.fbx', function ( group ) {
@@ -220,9 +303,10 @@
 
 			function animate() {
 
-				timer.update();
+				/*timer.update();
 
-				const delta = timer.getDelta();
+				const delta = timer.getDelta();*/
+				const delta = clock.getDelta();
 
 				if ( mixer ) mixer.update( delta );
 
